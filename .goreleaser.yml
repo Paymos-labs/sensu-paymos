@@ -1,0 +1,36 @@
+version: 2
+
+project_name: sensu-paymos
+
+builds:
+  - id: sensu-paymos-check
+    main: ./cmd/sensu-paymos-check
+    binary: bin/sensu-paymos-check
+    env:
+      - CGO_ENABLED=0
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w -X main.version={{ .Version }}
+    targets:
+      - linux_amd64
+      - linux_arm64
+      - darwin_amd64
+      - darwin_arm64
+      - windows_amd64
+
+archives:
+  - id: sensu-asset
+    ids:
+      - sensu-paymos-check
+    formats:
+      - tar.gz
+    name_template: "{{ .ProjectName }}_{{ .Tag }}_{{ .Os }}_{{ .Arch }}"
+    files:
+      - LICENSE
+      - README.md
+      - CHANGELOG.md
+
+checksum:
+  name_template: "{{ .ProjectName }}_{{ .Tag }}_sha512_checksums.txt"
+  algorithm: sha512

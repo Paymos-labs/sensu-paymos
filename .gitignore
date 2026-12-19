@@ -1,0 +1,6 @@
+dist/
+coverage.out
+/sensu-paymos-check
+/sensu-paymos-check.exe
+*.tar.gz
+*.zip

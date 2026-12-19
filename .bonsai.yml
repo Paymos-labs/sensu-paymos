@@ -1,0 +1,42 @@
+---
+description: "Sensu Go check plugin for Paymos API health, clock skew, merchant balance thresholds, and webhook verification"
+builds:
+  - platform: "linux"
+    arch: "amd64"
+    asset_filename: "#{repo}_#{version}_linux_amd64.tar.gz"
+    sha_filename: "#{repo}_#{version}_sha512_checksums.txt"
+    filter:
+      - "entity.system.os == 'linux'"
+      - "entity.system.arch == 'amd64'"
+
+  - platform: "linux"
+    arch: "arm64"
+    asset_filename: "#{repo}_#{version}_linux_arm64.tar.gz"
+    sha_filename: "#{repo}_#{version}_sha512_checksums.txt"
+    filter:
+      - "entity.system.os == 'linux'"
+      - "entity.system.arch == 'arm64'"
+
+  - platform: "OSX"
+    arch: "amd64"
+    asset_filename: "#{repo}_#{version}_darwin_amd64.tar.gz"
+    sha_filename: "#{repo}_#{version}_sha512_checksums.txt"
+    filter:
+      - "entity.system.os == 'darwin'"
+      - "entity.system.arch == 'amd64'"
+
+  - platform: "OSX"
+    arch: "arm64"
+    asset_filename: "#{repo}_#{version}_darwin_arm64.tar.gz"
+    sha_filename: "#{repo}_#{version}_sha512_checksums.txt"
+    filter:
+      - "entity.system.os == 'darwin'"
+      - "entity.system.arch == 'arm64'"
+
+  - platform: "Windows"
+    arch: "amd64"
+    asset_filename: "#{repo}_#{version}_windows_amd64.tar.gz"
+    sha_filename: "#{repo}_#{version}_sha512_checksums.txt"
+    filter:
+      - "entity.system.os == 'windows'"
+      - "entity.system.arch == 'amd64'"

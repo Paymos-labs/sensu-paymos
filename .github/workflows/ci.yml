@@ -1,0 +1,123 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - "v*"
+      - "[0-9]*.*.*"
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Go ${{ matrix.go-version }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        go-version:
+          - "1.23"
+          - "1.24"
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Go ${{ matrix.go-version }}
+        uses: actions/setup-go@v5
+        with:
+          go-version: ${{ matrix.go-version }}
+          cache: false
+
+      - name: Verify zero external dependencies in go.mod
+        run: |
+          if grep -qE '^\s*require\b' go.mod; then
+            echo "ERROR: go.mod must have zero external dependencies"
+            exit 1
+          fi
+
+      - name: Verify gofmt
+        run: |
+          UNFORMATTED=$(gofmt -l .)
+          if [ -n "$UNFORMATTED" ]; then
+            echo "Unformatted Go files:"
+            echo "$UNFORMATTED"
+            exit 1
+          fi
+
+      - name: Run go vet
+        run: go vet ./...
+
+      - name: Run unit and 20/20 conformance tests with race detector
+        run: go test -race -count=1 -v ./...
+
+  bonsai-package-check:
+    name: Verify Bonsai Asset Archives and SHA-512 Checksums
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Go 1.23
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.23"
+          cache: false
+
+      - name: Build and verify Bonsai release archives
+        run: |
+          set -euo pipefail
+          TAG="v0.0.0-ci"
+          VERSION="${TAG#v}"
+          OUT_DIR=$(mktemp -d)
+          STAGE_ROOT=$(mktemp -d)
+          trap 'rm -rf "$OUT_DIR" "$STAGE_ROOT"' EXIT
+
+          TARGETS=(
+            "linux amd64"
+            "linux arm64"
+            "darwin amd64"
+            "darwin arm64"
+            "windows amd64"
+          )
+
+          for entry in "${TARGETS[@]}"; do
+            read -r GOOS GOARCH <<< "$entry"
+            STAGE="$STAGE_ROOT/${GOOS}_${GOARCH}"
+            mkdir -p "$STAGE/bin"
+
+            BIN_NAME="sensu-paymos-check"
+            if [ "$GOOS" = "windows" ]; then
+              BIN_NAME="sensu-paymos-check.exe"
+            fi
+
+            CGO_ENABLED=0 GOOS="$GOOS" GOARCH="$GOARCH" go build \
+              -trimpath \
+              -ldflags "-s -w -X main.version=${VERSION}" \
+              -o "$STAGE/bin/$BIN_NAME" \
+              ./cmd/sensu-paymos-check
+
+            cp LICENSE README.md CHANGELOG.md "$STAGE/"
+            chmod 0755 "$STAGE/bin/$BIN_NAME"
+            chmod 0644 "$STAGE/LICENSE" "$STAGE/README.md" "$STAGE/CHANGELOG.md"
+            ARCHIVE="$OUT_DIR/sensu-paymos_${TAG}_${GOOS}_${GOARCH}.tar.gz"
+            tar -C "$STAGE" -czf "$ARCHIVE" "bin/$BIN_NAME" LICENSE README.md CHANGELOG.md
+
+            # Verify Sensu Go asset layout requires executable bin/<binary> at archive root.
+            LISTING="$(tar -tzf "$ARCHIVE")"
+            grep -qx "bin/$BIN_NAME" <<< "$LISTING"
+            VERBOSE="$(tar -tvzf "$ARCHIVE")"
+            grep -Eq "^-rwxr-xr-x .* bin/${BIN_NAME}\$" <<< "$VERBOSE"
+          done
+
+          (cd "$OUT_DIR" && LC_ALL=C sha512sum sensu-paymos_*.tar.gz | sort -k2 > "sensu-paymos_${TAG}_sha512_checksums.txt")
+          (cd "$OUT_DIR" && sha512sum -c "sensu-paymos_${TAG}_sha512_checksums.txt")
+          cat "$OUT_DIR/sensu-paymos_${TAG}_sha512_checksums.txt"
